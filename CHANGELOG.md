@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- `createProtectedResource({ resource, issuer, scopes })` for MCP servers and other APIs that 9in
+  issues tokens for: serves the RFC 9728 protected resource metadata
+  (`/.well-known/oauth-protected-resource/<path>`), answers requests without a valid token with
+  `401` and `WWW-Authenticate: Bearer resource_metadata="…", scope="…"`, refuses tokens issued
+  for another audience, and answers a missing scope with `403 insufficient_scope`. Takes Fetch API
+  requests or Node's `req.headers`; verifies locally by default, or with `mode: "hybrid"`.
+  `protectedResourceMetadataUrl(resource)` builds the metadata URL.
+
 ## 0.4.0
 
 - `createTokenVerifier({ store })`: hybrid answers and revocations shared by every instance of

@@ -139,6 +139,29 @@ await verifier.handleEvent(event);
 Opaque access tokens (`9in_at_…`, enabled per tenant or per API) are always introspected,
 and cached in hybrid mode.
 
+### MCP servers
+
+`createProtectedResource` does an MCP server's side of authorization: the RFC 9728 metadata
+that points MCP clients to your tenant, the `WWW-Authenticate` challenges, and a check that the
+token was issued for this server (its URL is the API identifier in 9in).
+
+```ts
+import { createProtectedResource } from "@9in-io/sdk/server";
+
+const mcp = createProtectedResource({
+  resource: "https://mcp.example.com/mcp",
+  issuer: "https://acme.9in.io",
+  scopes: ["files:read"],
+});
+
+const metadata = mcp.handleMetadata(request); // GET /.well-known/oauth-protected-resource/mcp
+if (metadata) return metadata;
+const auth = await mcp.authenticate(request, { scope: "files:read" });
+if (!auth.ok) return auth.response; // 401 or 403 with WWW-Authenticate
+```
+
+See [MCP servers and AI agents](https://9in.io/docs/mcp/).
+
 #### Several instances: a shared store
 
 By default the cache is in memory, per instance, so a webhook only reaches the instance that

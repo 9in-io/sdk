@@ -1,6 +1,15 @@
 import { NineError, decodeJwt, discover, normalizeIssuer, postForm, toHex, utf8 } from "./util.js";
+import { buildProtectedResource, type ProtectedResource, type ProtectedResourceOptions } from "./resource.js";
 
 export { NineError, normalizeIssuer } from "./util.js";
+export {
+  protectedResourceMetadataUrl,
+  type HeaderSource,
+  type ProtectedResource,
+  type ProtectedResourceMetadata,
+  type ProtectedResourceOptions,
+  type ResourceAuthResult,
+} from "./resource.js";
 export { WebAppAuth, type WebAppAuthOptions, type WebLoginOptions, type LoginTransaction, type WebTokenSet, type CallbackResult } from "./web-app.js";
 
 // ---------------------------------------------------------------------------
@@ -497,6 +506,42 @@ export function createTokenVerifier(options: TokenVerifierOptions): TokenVerifie
       else cache.clear();
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Protected resources (RFC 9728): MCP servers and other APIs
+
+/**
+ * An MCP server's (or any API's) side of 9in authorization: its RFC 9728 metadata document,
+ * `WWW-Authenticate` challenges that point MCP clients to your tenant, and checks that a
+ * bearer token was issued for this resource (its audience) with the scopes a call needs.
+ *
+ *   const mcp = createProtectedResource({ resource: "https://mcp.example.com/mcp", issuer: "https://acme.9in.io", scopes: ["files:read"] });
+ *   const metadata = mcp.handleMetadata(request);    // GET /.well-known/oauth-protected-resource/mcp
+ *   if (metadata) return metadata;
+ *   const auth = await mcp.authenticate(request, { scope: "files:read" });
+ *   if (!auth.ok) return auth.response;              // 401 or 403 with WWW-Authenticate
+ *
+ * Tokens are verified locally (`mode: "local"`) unless you choose `hybrid` or `introspect`
+ * with a confidential application's credentials. Never pass the token on to other APIs: get
+ * a token of your own for them.
+ */
+export function createProtectedResource(options: ProtectedResourceOptions): ProtectedResource {
+  return buildProtectedResource(options, (audience) =>
+    createTokenVerifier({
+      issuer: options.issuer,
+      audience,
+      mode: options.mode ?? "local",
+      clientId: options.clientId,
+      clientSecret: options.clientSecret,
+      cacheTtl: options.cacheTtl,
+      store: options.store,
+      secret: options.secret,
+      clockTolerance: options.clockTolerance,
+      allowInsecureIssuer: options.allowInsecureIssuer,
+      fetch: options.fetch,
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------
